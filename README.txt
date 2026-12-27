@@ -148,8 +148,9 @@ TESTS
   is finished, with the same stand-in. The Nix build runs it.
 - tests/windows-shares-test.sh WINDOWS.iso: the same in a real Windows
   11 in the private test world (below). It installs Windows by itself
-  (30 to 60 minutes the first time; the installed disk is kept in
-  /tmp/svm-windows-keep for the next run; the install checks that the
+  (30 to 60 minutes; the installed disk is deleted at the end, unless
+  SVM_WIN_KEEP=/tmp/svm-windows-keep keeps it for the next run; the
+  install checks that the
   discs are ejected and the setup disc deleted when NVDA is set up),
   then adds shared folders
   while the machine is off and while it runs, and checks that Windows
@@ -160,7 +161,9 @@ TESTS
   window, in a private test world (tests/private-env.sh): its own home
   folder, D-Bus, libvirt session and hidden display, and no sound. It
   never touches your own machines. SVM_TEST_DIR (under /tmp) and
-  SVM_TEST_DISPLAY choose its folder and display number.
+  SVM_TEST_DISPLAY choose its folder and display number. At the end the
+  folder, with the test machines and their disks, is deleted to give
+  the space back; SVM_KEEP_TEST_DIR=1 keeps it.
 - tests/window-test.sh: the window itself, used by its keys and read
   through the accessibility bus, in the same private world: a new
   machine, starting it, a snapshot taken and put back, and a shared

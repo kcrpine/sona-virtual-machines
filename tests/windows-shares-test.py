@@ -24,8 +24,9 @@ runs every five seconds), and Windows downloading for real:
     tools are downloaded too, and the folders come back.
  4. Both folders removed: the drives go away.
 
-SVM_WIN_KEEP (default /tmp/svm-windows-keep) keeps the installed disk
-between runs; delete that folder to install Windows anew.
+The installed Windows is deleted with the private test world at the end.
+SVM_WIN_KEEP=/tmp/svm-windows-keep keeps it there for the next run
+(about 16 GB); delete that folder to get the space back.
 """
 import faulthandler
 import os
@@ -45,7 +46,7 @@ faulthandler.register(signal.SIGUSR1)
 FAILED = []
 BASE = Path(os.environ.get("SVM_TEST_DIR", "/nonexistent"))
 WORK = BASE / "work"
-KEEP = Path(os.environ.get("SVM_WIN_KEEP", "/tmp/svm-windows-keep"))
+KEEP = Path(os.environ.get("SVM_WIN_KEEP") or BASE / "windows")
 ISO = os.environ.get("SVM_WINDOWS_ISO", "")
 REAL_VIRTIO = Path(os.environ.get("SVM_REAL_VIRTIO", ""))
 NAME = "Shares test"
