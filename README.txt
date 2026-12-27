@@ -18,7 +18,9 @@ WHAT IT DOES
   RISC-V, POWER and IBM Z.
 - Windows by itself: a new Windows machine can install Windows with
   nobody at the screen, then download NVDA and start it at the first
-  sign-in, so it talks.
+  sign-in, so it talks. Then the Windows installer disc, the drivers disc
+  and the setup disc are ejected, and the setup disc, which holds the
+  Windows password, is deleted.
 - The Windows drivers disc (virtio-win) is downloaded once and put in a
   second drive, for the drivers and the guest agent.
 - The guest's screen in the window (SPICE or VNC), with its sound,
@@ -142,10 +144,14 @@ TESTS
 - tests/test_winshares.py: shared folders in Windows, with a stand-in
   guest agent. The Nix build runs it. With PowerShell (pwsh) on PATH it
   also checks the script for Windows with PowerShell's own parser.
+- tests/test_firstsetup.py: ejecting the discs when Windows by itself
+  is finished, with the same stand-in. The Nix build runs it.
 - tests/windows-shares-test.sh WINDOWS.iso: the same in a real Windows
   11 in the private test world (below). It installs Windows by itself
   (30 to 60 minutes the first time; the installed disk is kept in
-  /tmp/svm-windows-keep for the next run), then adds shared folders
+  /tmp/svm-windows-keep for the next run; the install checks that the
+  discs are ejected and the setup disc deleted when NVDA is set up),
+  then adds shared folders
   while the machine is off and while it runs, and checks that Windows
   downloads WinFsp and the guest tools itself and that the drives work
   from both sides and come back after a restart.
