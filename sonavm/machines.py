@@ -370,6 +370,7 @@ def stale(path):
 def refresh_paths(conn, domain):
     root = inactive_xml(domain)
     changed = mx.refresh_paths(root, host.find_emulator, host.find_loader, stale)
+    changed = mx.thin_upgrade(root) or changed
     if ensure_firmware(root) or changed:
         domain = define(conn, root)
     return domain
