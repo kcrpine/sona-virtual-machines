@@ -16,7 +16,7 @@ import libvirt  # noqa: E402
 from . import VERSION, dialogs, firstsetup, machines, usbpopup, winshares  # noqa: E402
 from . import machinexml as mx  # noqa: E402
 from .settings import SettingsWindow  # noqa: E402
-from .ui import APP, announce, confirm, error, message, name  # noqa: E402
+from .ui import APP, announce, confirm, error, message, name, notify  # noqa: E402
 
 try:
     gi.require_version("SpiceClientGLib", "2.0")
@@ -540,18 +540,28 @@ class Window(Gtk.ApplicationWindow):
         def work():
             try:
                 domains = [d for d in machines.managed(self.conn) if d.isActive()]
-                events = self.setups.step(domains) + self.shares.step(domains)
+                setups = self.setups.step(domains)
+                events = self.shares.step(domains)
             except libvirt.libvirtError:
-                events = []
-            GLib.idle_add(self.shares_said, events)
+                setups, events = [], []
+            GLib.idle_add(self.shares_said, events, setups)
         threading.Thread(target=work, daemon=True).start()
         return True
 
-    def shares_said(self, events):
+    def shares_said(self, events, setups=()):
         self.shares_busy = False
-        if events and self.shares_timer is not None:
+        if self.shares_timer is None:
+            return False
+        texts = [text for _state, text in events]
+        for _state, summary, body in setups:
+            # A finished Windows by itself: a notification, so the person
+            # hears which discs were ejected also while they are in the
+            # machine's screen or in another program.
+            if not notify(summary, body):
+                texts.append(f"{summary}. {body}")
+        if texts:
             # One announcement, so the screen reader does not cut one off.
-            announce(self, " ".join(text for _state, text in events))
+            announce(self, " ".join(texts))
         return False
 
     def export(self):

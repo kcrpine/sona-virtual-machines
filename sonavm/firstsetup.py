@@ -15,6 +15,7 @@ The drives themselves stay, empty, for discs the person puts in later.
 """
 from pathlib import Path
 
+from . import host
 from . import machinexml as mx
 from . import winshares
 
@@ -57,26 +58,41 @@ def in_other_machines(domain, path):
     return False
 
 
+def disc_name(path, setup):
+    """What the person hears for an ejected disc."""
+    name = Path(path).name
+    if setup and path == setup:
+        return "the setup disc"
+    if name.lower().startswith("virtio-win") or host.is_virtio_win(path):
+        return f"the drivers disc ({name})"
+    return f"the disc {name}"
+
+
 def finish(domain):
     """Eject every disc, delete the setup disc, mark the setup done.
-    Returns (names of the ejected discs, what happened to the setup
-    disc: "deleted", "kept" or None)."""
-    ejected = []
+    Returns (what the ejected discs are called, in drive order, what
+    happened to the setup disc: "deleted", "kept" or None)."""
+    root = mx.parse(domain.XMLDesc(winshares.INACTIVE))
+    setup = mx.mark_get(root, "setup-disc")
+    paths = []
     if domain.isActive():
         live = mx.parse(domain.XMLDesc(0))
         for drive in mx.list_disks(live, "cdrom"):
             if drive["path"]:
                 node = mx.set_media(live, drive["target"], None)
                 domain.updateDeviceFlags(mx.device_xml(node), winshares.AFFECT_LIVE)
-                ejected.append(Path(drive["path"]).name)
+                paths.append(drive["path"])
     root = mx.parse(domain.XMLDesc(winshares.INACTIVE))
     for drive in mx.list_disks(root, "cdrom"):
         if drive["path"]:
             mx.set_media(root, drive["target"], None)
-            name = Path(drive["path"]).name
-            if name not in ejected:
-                ejected.append(name)
-    setup = mx.mark_get(root, "setup-disc")
+            if drive["path"] not in paths:
+                paths.append(drive["path"])
+    ejected = [disc_name(path, setup) for path in paths]
+    # The Windows installer is the one disc that is neither of Sona's.
+    others = [i for i, path in enumerate(paths) if ejected[i].startswith("the disc ")]
+    if len(others) == 1:
+        ejected[others[0]] = f"the Windows installer disc ({Path(paths[others[0]]).name})"
     mx.mark(root, unattended="done", setup_disc=None)
     domain.connect().defineXML(mx.to_string(root))
     disc = None
@@ -92,20 +108,37 @@ def finish(domain):
     return ejected, disc
 
 
-def told(name, ejected, disc):
-    text = f"{name}: Windows setup is finished."
+def spoken_list(items):
+    if len(items) < 2:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def notice(name, ejected, disc):
+    """(summary, body) of the notification: the screen reader says it
+    even when this window is not the one in front (on Sona, Linda speaks
+    every notification), and it stays in the notifications list."""
     if ejected:
-        text += " Ejected " + ", ".join(ejected) + "."
+        summary = f"{name}: Windows setup is finished, and its discs were ejected"
+        body = f"Ejected {spoken_list(ejected)}."
+    else:
+        summary = f"{name}: Windows setup is finished"
+        body = "No disc was in its drives."
     if disc == "deleted":
-        text += " The setup disc, which held the Windows password, was deleted."
+        body += " The setup disc, which held the Windows password, was deleted."
     elif disc == "kept":
-        text += " The setup disc, which holds the Windows password, was kept, because a snapshot or another machine uses it."
-    return text
+        body += " The setup disc, which holds the Windows password, was kept, because a snapshot or another machine uses it."
+    return summary, body
+
+
+def told(name, ejected, disc):
+    summary, body = notice(name, ejected, disc)
+    return f"{summary}. {body}"
 
 
 class Watcher:
     """Called every few seconds with the person's running machines;
-    returns what to tell the person, as (state, text)."""
+    returns what to tell the person, as (state, summary, body)."""
 
     def __init__(self, finished=None, finish=None):
         self.finished = finished or globals()["finished"]
@@ -119,8 +152,8 @@ class Watcher:
                 if not waiting(root) or not domain.isActive() or not self.finished(domain):
                     continue
                 ejected, disc = self.finish(domain)
-                events.append(("done", told(domain.name(), ejected, disc)))
+                events.append(("done",) + notice(domain.name(), ejected, disc))
             except (winshares.LibvirtError, OSError, ValueError) as exc:
-                events.append(("failed", f"{domain.name()}: the setup discs could not be ejected: {exc}. "
-                                         "Settings, CD and DVD drives can eject them."))
+                events.append(("failed", f"{domain.name()}: the setup discs could not be ejected",
+                               f"{exc}. Settings, CD and DVD drives can eject them."))
         return events

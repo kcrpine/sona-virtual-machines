@@ -107,7 +107,8 @@ class Finishing(Base):
         domain = self.machine()
         self.assertEqual(len([d for d in mx.list_disks(mx.parse(domain.live), "cdrom") if d["path"]]), 3)
         ejected, disc = firstsetup.finish(domain)
-        self.assertEqual(ejected, [self.iso.name, self.drivers.name, self.setup.name])
+        self.assertEqual(ejected, ["the Windows installer disc (Win11_English_x64.iso)",
+                                   "the drivers disc (virtio-win.iso)", "the setup disc"])
         self.assertEqual(disc, "deleted")
         self.assertFalse(self.setup.exists())
         self.assertTrue(self.iso.exists() and self.drivers.exists(), "the person's own ISO files stay")
@@ -152,9 +153,11 @@ class Watching(Base):
         self.guest.files[firstsetup.LOG_PATH] = FINISHED
         events = watcher.step([domain])
         self.assertEqual([e[0] for e in events], ["done"])
-        self.assertIn("Win: Windows setup is finished.", events[0][1])
-        self.assertIn("Ejected Win11_English_x64.iso, virtio-win.iso, uuid-setup.iso.", events[0][1])
-        self.assertIn("held the Windows password, was deleted", events[0][1])
+        state, summary, body = events[0]
+        self.assertEqual(summary, "Win: Windows setup is finished, and its discs were ejected")
+        self.assertTrue(body.startswith("Ejected the Windows installer disc (Win11_English_x64.iso), "
+                                        "the drivers disc (virtio-win.iso) and the setup disc. "), body)
+        self.assertIn("held the Windows password, was deleted", body)
         self.assertEqual(watcher.step([domain]), [], "only once")
 
     def test_leaves_others_alone(self):
@@ -177,7 +180,25 @@ class Watching(Base):
         watcher = firstsetup.Watcher(finished=lambda d: True, finish=broken)
         events = watcher.step([self.machine()])
         self.assertEqual(events[0][0], "failed")
-        self.assertIn("Settings, CD and DVD drives", events[0][1])
+        self.assertEqual(events[0][1], "Win: the setup discs could not be ejected")
+        self.assertIn("Settings, CD and DVD drives", events[0][2])
+
+    def test_names_when_some_discs_were_taken_out_already(self):
+        domain = self.machine()
+        root = mx.parse(domain.xml)
+        for drive in mx.list_disks(root, "cdrom")[:2]:
+            mx.set_media(root, drive["target"], None)
+        domain.xml = domain.live = mx.to_string(root)
+        ejected, disc = firstsetup.finish(domain)
+        self.assertEqual(ejected, ["the setup disc"])
+        self.assertEqual(firstsetup.notice("Win", ejected, disc)[1],
+                         "Ejected the setup disc. The setup disc, which held the Windows password, was deleted.")
+        self.assertEqual(firstsetup.notice("Win", [], None),
+                         ("Win: Windows setup is finished", "No disc was in its drives."))
+
+    def test_spoken_list(self):
+        self.assertEqual(firstsetup.spoken_list(["a"]), "a")
+        self.assertEqual(firstsetup.spoken_list(["a", "b", "c"]), "a, b and c")
 
 
 if __name__ == "__main__":

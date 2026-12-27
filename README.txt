@@ -20,7 +20,9 @@ WHAT IT DOES
   nobody at the screen, then download NVDA and start it at the first
   sign-in, so it talks. Then the Windows installer disc, the drivers disc
   and the setup disc are ejected, and the setup disc, which holds the
-  Windows password, is deleted.
+  Windows password, is deleted. A notification says which discs were
+  ejected; on Sona, Linda speaks it whatever window is in front, and it
+  stays in the Notifications list.
 - The Windows drivers disc (virtio-win) is downloaded once and put in a
   second drive, for the drivers and the guest agent.
 - The guest's screen in the window (SPICE or VNC), with its sound,

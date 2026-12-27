@@ -174,8 +174,10 @@ def make_machine(conn):
     while time.monotonic() < end and not events:
         events = watcher.step([d for d in machines.managed(conn) if d.isActive()])
         time.sleep(10)
-    for state, text in events:
-        say(f"  announced ({state}): {text}")
+    for state, summary, body in events:
+        say(f"  notification ({state}): {summary}. {body}")
+    check(bool(events) and "the drivers disc" in events[0][2] and "the setup disc" in events[0][2],
+          "the notification names the discs that were ejected")
     check([e[0] for e in events] == ["done"], "the window says Windows setup is finished")
     code, out = ps(domain, "Get-Content C:\\Sona\\setup.log | Select-Object -Last 3")
     say("  first sign-in script: " + out.strip().replace("\n", " / "))
