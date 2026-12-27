@@ -36,6 +36,7 @@ stdenvNoCC.mkDerivation {
   checkPhase = ''
     runHook preCheck
     ${python3}/bin/python3 -I tests/test_machinexml.py
+    ${python3}/bin/python3 -I tests/test_usb.py
     runHook postCheck
   '';
   installPhase = ''
